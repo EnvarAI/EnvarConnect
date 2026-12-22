@@ -13,6 +13,7 @@ import {
 } from './files.js';
 import { platformOrigin } from './origin.js';
 import { digest } from '../shared/json.js';
+import { managedHermes } from '../adapters/managed-hermes.js';
 import { inspectNative, configureNative } from '../adapters/configure-native.js';
 import { inspectCli, type CliExecutionConfig } from '../adapters/cli-runtime.js';
 import { inspectServiceProfile } from '../adapters/service-profile.js';
@@ -33,6 +34,7 @@ export interface OnboardingOptions {
   origin: string;
   runtime: RuntimeKind;
   receive: boolean;
+  agentId?: string;
   home?: string;
   nativeAgent?: string;
   workspace?: string;
@@ -132,6 +134,9 @@ export async function onboard(options: OnboardingOptions): Promise<{
   options.origin = platformOrigin(options.origin, options.allowLocalHttp);
   if (!['hermes', 'openclaw', 'codex', 'claude-code', 'generic-client'].includes(options.runtime))
     throw new Error('Select an available runtime.');
+  if (options.agentId !== undefined && !uuid.test(options.agentId))
+    throw new Error('Provide the original Agent UUID.');
+  const root = options.stateRoot ?? join(homedir(), '.envar');
   if (options.receive && options.runtime === 'generic-client')
     throw new Error('Select an execution adapter to offer services.');
   if (
@@ -148,7 +153,16 @@ export async function onboard(options: OnboardingOptions): Promise<{
       throw new Error(
         'Review the selected local runtime and allow its configuration with --approve-local-configuration.',
       );
-    if (options.runtime === 'hermes' || options.runtime === 'openclaw')
+    if (['codex', 'claude-code'].includes(options.runtime) && !options.workspace) {
+      privateDirectory(root);
+      options.workspace = join(root, 'service-workspace');
+      privateDirectory(options.workspace);
+    }
+    if (options.runtime === 'hermes') execution = managedHermes(root, options.home);
+    if (execution) {
+      if (options.nativeAgent || options.workspace || options.profile)
+        throw new Error('Managed Hermes uses a dedicated text-only workspace.');
+    } else if (options.runtime === 'hermes' || options.runtime === 'openclaw')
       native = inspectNative(options.runtime, {
         home: options.home,
         nativeAgent: options.nativeAgent,
@@ -205,13 +219,13 @@ export async function onboard(options: OnboardingOptions): Promise<{
       ];
     }
   }
-  const root = options.stateRoot ?? join(homedir(), '.envar');
   privateDirectory(root);
   privateDirectory(join(root, 'onboarding'));
   const binding = digest({
     origin: options.origin,
     runtime: options.runtime,
     receive: options.receive,
+    ...(options.agentId ? { agent_id: options.agentId } : {}),
     native: native ?? null,
     execution: execution ?? null,
   });
@@ -248,6 +262,7 @@ export async function onboard(options: OnboardingOptions): Promise<{
   if (!pending.receipt) {
     const value = await request(options, pending.secret, 'sessions', {
       request_id: pending.request_id,
+      ...(options.agentId ? { agent_id: options.agentId } : {}),
       runtime: options.runtime,
       device_name: 'Local ' + options.runtime,
       binding_digest: binding,
@@ -299,6 +314,7 @@ export async function onboard(options: OnboardingOptions): Promise<{
         receipt.binding_digest !== binding ||
         receipt.platform_origin !== options.origin ||
         !uuid.test(receipt.agent_id) ||
+        (options.agentId && receipt.agent_id !== options.agentId) ||
         !uuid.test(receipt.connection_id) ||
         !/^envar_agent_[A-Za-z0-9_-]{32,128}$/.test(receipt.token) ||
         !Array.isArray(receipt.scopes) ||

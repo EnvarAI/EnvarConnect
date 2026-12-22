@@ -40,7 +40,7 @@ export interface NormalizedConnectorConfig {
   receiver:
     | { kind: 'client' }
     | { kind: 'native-a2a'; adapter: 'hermes' | 'openclaw'; cardUrl: string }
-    | { kind: 'cli'; adapter: 'codex' | 'claude-code'; execution?: CliExecutionConfig };
+    | { kind: 'cli'; adapter: 'hermes' | 'codex' | 'claude-code'; execution?: CliExecutionConfig };
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export { connectorDirectory } from './paths.js';
@@ -74,7 +74,11 @@ export function normalizeConnector(config: ConnectorConfig): NormalizedConnector
   };
   if (!config.scopes.includes('work:receive') || config.framework === 'generic-client')
     return { journal, receiver: { kind: 'client' } };
-  if (config.framework === 'codex' || config.framework === 'claude-code')
+  if (
+    config.framework === 'codex' ||
+    config.framework === 'claude-code' ||
+    (config.framework === 'hermes' && config.execution?.hermesModel)
+  )
     return {
       journal,
       receiver: { kind: 'cli', adapter: config.framework, execution: config.execution },

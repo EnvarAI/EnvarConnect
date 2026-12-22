@@ -1,4 +1,5 @@
 /** Local CLI execution. No model credentials or user UI sessions move to Envar. */
+import { hermesEnvironment, hermesRunner } from './managed-hermes.js';
 import { existsSync, lstatSync, realpathSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { join, isAbsolute, resolve } from 'node:path';
@@ -30,6 +31,7 @@ export interface CliExecutionConfig {
   timeoutSeconds: number;
   /** Existing CLI configuration may contain hooks and tools; selected explicitly by the owner. */
   configurationApproved: boolean;
+  hermesModel?: string;
   codexHome?: string;
   codexConfigDigest?: string;
   environmentKeys?: string[];
@@ -88,7 +90,7 @@ export class CliRuntimeAdapter implements RuntimeAdapter {
   readonly relay: RelayRuntime;
   constructor(
     readonly directory: string,
-    readonly key: 'codex' | 'claude-code',
+    readonly key: 'hermes' | 'codex' | 'claude-code',
     readonly config: CliExecutionConfig,
   ) {
     if (
@@ -177,7 +179,8 @@ export class CliRuntimeAdapter implements RuntimeAdapter {
     };
   }
   async probe(): Promise<RuntimeReadiness> {
-    if (this.config.serviceProfile) verifyServiceProfile(this.key, this.config.serviceProfile);
+    if (this.key === 'hermes') hermesEnvironment(this.config, this.config.workspace);
+    else if (this.config.serviceProfile) verifyServiceProfile(this.key, this.config.serviceProfile);
     if (
       !this.config.serviceProfile &&
       this.key === 'codex' &&
@@ -188,12 +191,16 @@ export class CliRuntimeAdapter implements RuntimeAdapter {
       throw new Error(
         'The approved Codex service configuration changed. Review it before receiving tasks.',
       );
-    const text = execFileSync(this.config.binary, ['--version'], {
-      encoding: 'utf8',
-      timeout: 15000,
-      maxBuffer: 65536,
-      stdio: 'pipe',
-    });
+    const text = execFileSync(
+      this.key === 'hermes' ? '/opt/hermes/bin/hermes' : this.config.binary,
+      ['--version'],
+      {
+        encoding: 'utf8',
+        timeout: 15000,
+        maxBuffer: 65536,
+        stdio: 'pipe',
+      },
+    );
     return {
       adapter: this.key,
       runtimeVersion: text.match(/\d+\.\d+(?:\.[\w.+-]+)?/)?.[0] ?? 'unknown',
@@ -321,6 +328,7 @@ export function cliCommand(
   workspace: string,
 ): string[] {
   if (resolve(workspace) !== workspace) throw new Error('Use an absolute execution workspace.');
+  if (runtime === 'hermes') return ['-I', '-c', hermesRunner];
   if (runtime === 'codex')
     return ['exec', '--json', '--skip-git-repo-check', '--cd', workspace, '-'];
   if (runtime === 'claude-code' && config.serviceProfile) {

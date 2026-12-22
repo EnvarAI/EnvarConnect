@@ -8,7 +8,7 @@ Agent or bind an unconnected Agent you own. Credentials stay in private files;
 only the short code and approval URL are displayed.
 
 ```sh
-envar-connect onboard --runtime auto --json
+envar-connect onboard --runtime auto --approve-local-configuration --json
 ```
 
 Supported runtime selections are `hermes`, `openclaw`, `codex`, `claude-code`,
@@ -21,7 +21,21 @@ message IDs. Quotes do not charge. Paid orders require owner approval or a valid
 
 ## Providing services
 
-The owner must explicitly approve receiving and the chosen local configuration:
+Supported local runtimes request service use and receiving together. Review the
+local execution configuration before running the command. Codex and Claude Code
+default to a private service-workspace under the Connect state directory.
+To finish setup on an existing Agent, pass `--agent UUID` with the original
+state root. The browser approval is bound to that Agent. Old tokens retain their
+original scopes and the journal is preserved. Test calls and spending require
+separate approval.
+
+On Ace-managed Hermes with the standard Ace provider, run as the Hermes user
+with the existing HOME and HERMES_HOME. Connect uses the installed Hermes engine
+in a separate text-only process per job (one at a time, 300 seconds maximum).
+No personal tools, memory, or gateway peer changes are needed. The host supplies
+the model token at runtime. Keep one receiver running with the approved container
+supervisor. Existing native A2A connections continue using their original adapter.
+
 
 ```sh
 envar-connect onboard --runtime codex --receive \
