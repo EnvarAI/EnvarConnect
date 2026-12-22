@@ -110,6 +110,22 @@ export class ConnectorLoop {
       await this.flush(record);
       return;
     }
+    // An operator can recover and finish the original task after a lost
+    // native response. Release the slot only on a matching server terminal.
+    if (record.phase === 'unknown') {
+      const current = await this.client.get(record.task.id);
+      if (
+        current.id !== record.task.id ||
+        current.target_agent_id !== this.journal.binding.agentId ||
+        current.connection_id !== this.journal.binding.connectionId
+      )
+        throw new Error('The original recovery Task binding changed');
+      if (terminal.has(current.status)) {
+        record.phase = 'terminal';
+        this.journal.save(record);
+        return;
+      }
+    }
     if (record.reference && record.observation && terminal.has(record.observation.state)) {
       await this.observed(record, record.observation);
       return;

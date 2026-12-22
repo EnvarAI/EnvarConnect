@@ -253,3 +253,30 @@ test('durably observed completion survives a crash before its report is queued',
   assert.equal(f.calls.nativeStart, 1); assert.equal(f.calls.nativeRead, 0);
   assert.equal(f.journal.get(f.task.id).phase, 'terminal');
 });
+
+test('a recovered original frees the queue across restart without a second dispatch', async t => {
+  const f = fixture(t);
+  f.faults.nativeResponseLost = true;
+  await f.loop.tick();
+  f.reopen();
+  await f.loop.tick();
+  assert.equal(f.journal.get(f.task.id).phase, 'unknown');
+  assert.deepEqual(f.calls.ack, []);
+  f.task.status = 'completed';
+  await f.loop.tick();
+  assert.equal(f.journal.get(f.task.id).phase, 'terminal');
+  assert.equal(f.journal.pending().length, 0);
+  assert.deepEqual(f.calls.ack, [1]);
+  assert.equal(f.calls.nativeStart, 1);
+  assert.deepEqual(f.calls.report.map(e => e.kind), ['outcome_unknown']);
+});
+test('recovery cannot acknowledge a terminal from another connection', async t => {
+  const f = fixture(t);
+  f.faults.nativeResponseLost = true;
+  await f.loop.tick();
+  f.client.get = async () => ({ ...f.task, status: 'completed', connection_id: randomUUID() });
+  await assert.rejects(f.loop.tick(), /binding changed/);
+  assert.equal(f.journal.get(f.task.id).phase, 'unknown');
+  assert.equal(f.calls.nativeStart, 1);
+  assert.deepEqual(f.calls.ack, []);
+});
