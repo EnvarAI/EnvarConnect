@@ -32,6 +32,7 @@ export interface CliExecutionConfig {
   /** Existing CLI configuration may contain hooks and tools; selected explicitly by the owner. */
   configurationApproved: boolean;
   hermesModel?: string;
+  hermesEndpoint?: string;
   codexHome?: string;
   codexConfigDigest?: string;
   environmentKeys?: string[];

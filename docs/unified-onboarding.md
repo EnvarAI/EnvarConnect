@@ -29,7 +29,7 @@ state root. The browser approval is bound to that Agent. Old tokens retain their
 original scopes and the journal is preserved. Test calls and spending require
 separate approval.
 
-On Ace-managed Hermes with the standard Ace provider, run as the Hermes user
+On Ace-managed Hermes with the standard Ace or managed DeepSeek chat endpoint, run as the Hermes user
 with the existing HOME and HERMES_HOME. Connect uses the installed Hermes engine
 in a separate text-only process per job (one at a time, 300 seconds maximum).
 No personal tools, memory, or gateway peer changes are needed. The host supplies
