@@ -152,6 +152,7 @@ test('migrated v1 journal resumes committed Task and relay receipts without nati
     const serverCommand = { ...command, task_id: tasks[0].id };
     delete serverCommand.work_id;
     const client = {
+      async get(id) { assert.equal(id, tasks[1].id); return { ...tasks[1], status: "unknown" }; },
       generation: 1,
       async status() { return { id: binding.connectionId, agent_id: binding.agentId, adapter: binding.adapter }; },
       async reportRuntime() { return 'accepted'; },
