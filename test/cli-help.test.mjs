@@ -36,10 +36,23 @@ test('managed Hermes tasks have a fresh home and cannot inherit gateway credenti
     assert.throws(()=>hermesEnvironment({...config,serviceProfile:{}},'/work'));
     if(process.getuid?.()!==0){
       const env=hermesEnvironment(config,'/work');
-      assert.deepEqual(Object.keys(env).sort(),['ACEDATACLOUD_API_TOKEN','ENVAR_HERMES_MODEL','HERMES_HOME','HOME','PATH']);
+      assert.deepEqual(Object.keys(env).sort(),['ACEDATACLOUD_API_TOKEN','ENVAR_HERMES_ENDPOINT','ENVAR_HERMES_MODEL','HERMES_HOME','HOME','PATH']);
       assert.equal(env.HERMES_HOME,'/work');
+      assert.equal(env.ENVAR_HERMES_ENDPOINT,'https://api.acedata.cloud/v1');
+      const deepseek='https://api.acedata.cloud/deepseek';
+      assert.equal(hermesEnvironment({...config,hermesEndpoint:deepseek},'/work').ENVAR_HERMES_ENDPOINT,deepseek);
+      assert.throws(()=>hermesEnvironment({...config,hermesEndpoint:'https://untrusted.invalid'},'/work'));
     }
     assert.match(hermesRunner,/enabled_toolsets=\[\]/);
     assert.match(hermesRunner,/skip_memory=True/);
   } finally {if(key===undefined)delete process.env.ACEDATACLOUD_API_TOKEN;else process.env.ACEDATACLOUD_API_TOKEN=key;}
+});
+
+test('only exact managed Hermes routes may receive the model credential',async()=>{
+  const {hermesEndpoint}=await import('../dist/adapters/managed-hermes.js');
+  for(const path of ['v1','deepseek']){
+    const url='https://api.acedata.cloud/'+path;
+    assert.equal(hermesEndpoint(url),url);
+    for(const other of [url+'?override=1',url+'/other',url.replace('https:', 'http:'),url.replace('.cloud/','.cloud.invalid/'),null,undefined])assert.throws(()=>hermesEndpoint(other));
+  }
 });
