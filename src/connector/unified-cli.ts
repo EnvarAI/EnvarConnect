@@ -111,7 +111,8 @@ export async function runUnifiedCli(args: string[]): Promise<void> {
         const result = await onboard({
           origin: values.origin ?? 'https://envar.ai',
           runtime,
-          receive: values.receive ?? false,
+          receive: values.receive ?? runtime !== 'generic-client',
+          agentId: values.agent,
           stateRoot: values['state-root'] ? resolve(values['state-root']) : undefined,
           home: values.home,
           nativeAgent: values['native-agent'],
@@ -327,7 +328,7 @@ export async function runUnifiedCli(args: string[]): Promise<void> {
   if (!command || command === 'help' || values.help) {
     print({
       commands: Object.values(commands).map((entry) => entry.usage),
-      next: 'Start with onboard --runtime auto --json. Add --receive and a reviewed --workspace to offer services.',
+      next: 'Start with onboard --runtime auto --json. Review the service workspace and pass --approve-local-configuration for local execution. Use --agent UUID to update an existing Agent.',
     });
     return;
   }

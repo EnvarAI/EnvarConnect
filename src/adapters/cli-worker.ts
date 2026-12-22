@@ -1,4 +1,5 @@
 /** Runs once per exclusive intent and saves the real final result before reporting. */
+import { hermesEnvironment } from './managed-hermes.js';
 import { spawn } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { mkdirSync, existsSync } from 'node:fs';
@@ -59,20 +60,23 @@ export async function executeCli(folder: string): Promise<void> {
       cwd: workspace,
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: true,
-      env: {
-        ...process.env,
-        ...runtimeEnvironment,
-        ...(request.config.codexHome ? { CODEX_HOME: request.config.codexHome } : {}),
-        ...(request.config.serviceProfile
-          ? { HOME: join(request.config.serviceProfile.root, 'home') }
-          : {}),
-        ...(request.config.serviceProfile && request.runtime === 'codex'
-          ? { CODEX_HOME: request.config.serviceProfile.root }
-          : {}),
-        ...(request.config.serviceProfile && request.runtime === 'claude-code'
-          ? { CLAUDE_CONFIG_DIR: request.config.serviceProfile.root }
-          : {}),
-      },
+      env:
+        request.runtime === 'hermes'
+          ? hermesEnvironment(request.config, workspace)
+          : {
+              ...process.env,
+              ...runtimeEnvironment,
+              ...(request.config.codexHome ? { CODEX_HOME: request.config.codexHome } : {}),
+              ...(request.config.serviceProfile
+                ? { HOME: join(request.config.serviceProfile.root, 'home') }
+                : {}),
+              ...(request.config.serviceProfile && request.runtime === 'codex'
+                ? { CODEX_HOME: request.config.serviceProfile.root }
+                : {}),
+              ...(request.config.serviceProfile && request.runtime === 'claude-code'
+                ? { CLAUDE_CONFIG_DIR: request.config.serviceProfile.root }
+                : {}),
+            },
     },
   );
   let hardStop: ReturnType<typeof setTimeout> | undefined;

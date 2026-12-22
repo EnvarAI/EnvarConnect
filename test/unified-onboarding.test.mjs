@@ -50,8 +50,8 @@ test('enabling receiving retains the original client journal even when native en
  };
  const path=process.env.PATH;process.env.PATH=bin+':'+path;
  try{
-  const result=await onboard({origin:'https://envar.ai',runtime:'hermes',receive:true,configurationApproved:true,home,stateRoot:root,fetch,output:()=>{}});
-  assert.equal(result.config.agentId,agent);assert.equal(result.config.connectionId,connection);
+  const result=await onboard({origin:'https://envar.ai',runtime:'hermes',agentId:agent,receive:true,configurationApproved:true,home,stateRoot:root,fetch,output:()=>{}});
+  assert.equal(request.agent_id,agent);assert.equal(result.config.agentId,agent);assert.equal(result.config.connectionId,connection);
   assert.notEqual(result.config.runtime.cardUrl,old.runtime.cardUrl);assert.equal(result.config.journalCardUrl,old.runtime.cardUrl);
   journal=connectorJournal(directory,result.config);assert.equal(journal.orderRequest(key,body),order);journal.close();
   assert.ok(readdirSync(directory).some(f=>f.startsWith('client-before-receiving-')));
